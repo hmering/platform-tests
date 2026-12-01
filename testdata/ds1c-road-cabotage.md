@@ -64,3 +64,16 @@ A Polish carrier performs a domestic carriage within Germany: a cabotage operati
 | Transport equipment - identifier (eFTI374) | `PO4711T` |
 | Transport equipment - registration country (eFTI578) | `PL` |
 | Transport equipment - sequence number (eFTI987) | `1` |
+
+### Additional values in message format `fti-beta-v1.0`
+
+Fork: this format requires a few attributes that `ri-v0.5` does not carry, and leaves out the dangerous goods
+indicator (eFTI1451). Enter the values below as well if your platform uses this format; see
+[`docs/fti-beta-v1.0.md`](../docs/fti-beta-v1.0.md#test-data).
+
+| Data element | Value |
+|---|---|
+| Transport means ID - scheme agency (`schemeAgencyID`) | `ZZZ` |
+| Transport equipment ID - scheme agency | `501` |
+| Type code of the transport means (instead of `31`) | `3100` |
+| Language of the texts (`languageID`) | `en` |

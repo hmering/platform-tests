@@ -21,3 +21,15 @@ A regulated agent issues the security status of an air cargo consignment after X
 | Security status - name of the person issuing it (eFTI200) | `TST Synthetic Security Officer Jörg` |
 | Security status - date/time of issue (eFTI218) | `202609150730` (format `203`) |
 | Security status - identifier of the regulated agent (eFTI195) | `DE/RA/04711-01` |
+
+### Additional values in message format `fti-beta-v1.0`
+
+Fork: this format requires a few attributes that `ri-v0.5` does not carry, and leaves out the dangerous goods
+indicator (eFTI1451). Enter the values below as well if your platform uses this format; see
+[`docs/fti-beta-v1.0.md`](../docs/fti-beta-v1.0.md#test-data).
+
+| Data element | Value |
+|---|---|
+| Transport means ID - scheme agency (`schemeAgencyID`) | `ZZZ` |
+| ID of the certifying party - scheme agency | `87` |
+| Language of the texts (`languageID`) | `en` |

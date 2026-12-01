@@ -419,8 +419,176 @@ final class SubsetSchema {
         return new SubsetSchema(namespace, new Declaration(rootElementName, false, ValueType.TEXT, Map.of(), children));
     }
 
+    /** Subset IDs in the xsd:documentation of the element declaration, one annotation element (in no namespace) per ID. */
+    private static Set<String> documentedSubsets(Element element, String subsetTag) {
+        return xsdChildren(element, "annotation").stream()
+                .flatMap(annotation -> xsdChildren(annotation, "documentation").stream())
+                .flatMap(documentation -> Xml.childElements(documentation).stream())
+                .filter(child -> child.getNamespaceURI() == null && child.getLocalName().equals(subsetTag))
+                .map(child -> child.getTextContent().strip())
+                .filter(id -> !id.isEmpty())
+                .collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    /** The element declarations of a content model, which may consist of (nested) sequences and choices. */
+    private static List<Element> particlesWithChoices(Element model, String context) {
+        List<Element> elements = new ArrayList<>();
+        for (Element child : xsdChildren(model)) {
+            switch (child.getLocalName()) {
+                case "element" -> {
+                    if (child.hasAttribute("ref")) {
+                        throw unsupported(child, context + " (element reference " + child.getAttribute("ref") + ")");
+                    }
+                    elements.add(child);
+                }
+                case "sequence", "all", "choice" -> elements.addAll(particlesWithChoices(child, context));
+                case "annotation", "attribute", "attributeGroup", "anyAttribute", "simpleContent" -> {
+                }
+                default -> throw unsupported(child, context);
+            }
+        }
+        return elements;
+    }
+
+    /** The type definition with element content of an element declaration, in any namespace; empty if it has simple content. */
+    private static Optional<Element> contentType(Element element, Map<String, Element> types) {
+        Optional<Element> type;
+        if (element.hasAttribute("type")) {
+            String typeName = element.getAttribute("type");
+            int colon = typeName.indexOf(':');
+            String namespace = element.lookupNamespaceURI(colon < 0 ? null : typeName.substring(0, colon));
+            if (XMLConstants.W3C_XML_SCHEMA_NS_URI.equals(namespace)) {
+                return Optional.empty();
+            }
+            type = Optional.ofNullable(types.get(typeKey(namespace, typeName.substring(colon + 1))));
+            if (type.isEmpty()) {
+                throw new IllegalArgumentException("Type " + typeName + " of element " + element.getAttribute("name") + " is not defined");
+            }
+        } else {
+            type = xsdChildren(element, "complexType").stream().findFirst();
+        }
+        return type.filter(definition -> definition.getLocalName().equals("complexType")
+                && !particlesWithChoices(definition, "type " + definition.getAttribute("name")).isEmpty());
+    }
+
+    /** Target namespace of the schema document the node is defined in. */
+    private static String schemaNamespace(Element node) {
+        return node.getOwnerDocument().getDocumentElement().getAttribute("targetNamespace");
+    }
+
+    /** Whether the element must occur: neither it nor a particle it is nested in is optional or part of a choice. */
+    private static boolean isRequired(Element element) {
+        for (Node node = element; node instanceof Element particle && !particle.getLocalName().equals("complexType");
+             node = node.getParentNode()) {
+            if (particle.getAttribute("minOccurs").equals("0") || particle.getLocalName().equals("choice")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Declarations of a type whose subset annotations are in xsd:documentation and carry no status.
+     *
+     * @param inherited          the subsets of the element the type belongs to
+     * @param aggregateNamespace namespace of the types that describe the data model. Elements declared in types of
+     *                           other namespaces are parts of a data type (e.g. the string representation of a date):
+     *                           they carry no annotation and belong to the subsets of their parent.
+     */
+    private static List<Declaration> documentedDeclarations(Element type, Map<String, Status> inherited, Map<String, Element> types,
+                                                            String aggregateNamespace, String subsetTag, Set<Element> typesOnPath) {
+        String typeName = type.hasAttribute("name") ? type.getAttribute("name") : "an anonymous type";
+        if (typesOnPath.contains(type)) {
+            throw new IllegalArgumentException("Type " + typeName + " is recursive, which is not supported");
+        }
+        Set<Element> path = new HashSet<>(typesOnPath);
+        path.add(type);
+        boolean partOfDataType = !aggregateNamespace.equals(schemaNamespace(type));
+        List<Declaration> declarations = new ArrayList<>();
+        for (Element element : particlesWithChoices(type, "type " + typeName)) {
+            Optional<Element> childType = contentType(element, types);
+            Set<String> subsets = documentedSubsets(element, subsetTag);
+            Map<String, Status> statusBySubset;
+            if (subsets.isEmpty() && partOfDataType) {
+                statusBySubset = inherited.keySet().stream().collect(Collectors.toMap(subset -> subset, subset -> Status.CONDITIONAL));
+            } else {
+                // No status in the schema: what the schema requires counts as mandatory, anything else as conditional
+                Status status = !isRequired(element) ? Status.CONDITIONAL : childType.isPresent() ? Status.STRUCTURAL : Status.MANDATORY;
+                statusBySubset = subsets.stream().collect(Collectors.toMap(subset -> subset, subset -> status));
+            }
+            List<Declaration> children = childType
+                    .map(definition -> documentedDeclarations(definition, statusBySubset, types, aggregateNamespace, subsetTag, path))
+                    .orElse(List.of());
+            declarations.add(new Declaration(element.getAttribute("name"), isRepeatable(element), valueType(element, types),
+                    statusBySubset, children));
+        }
+        return List.copyOf(declarations);
+    }
+
+    /**
+     * Loads a data set schema whose subset annotations are in the xsd:documentation of the element declarations, one
+     * annotation element per subset ID and without status, and whose types may be in imported namespaces and use
+     * xsd:choice. As the schema states no status, an element the schema requires counts as mandatory (an aggregate as
+     * structural) in every subset it belongs to and any other as conditional, so that nothing optional is enforced.
+     *
+     * @param rootPath  names of the elements leading from a global element of the schema to the root of the data set
+     * @param namespace namespace of the root element of a data set in a message, which may differ from that of the
+     *                  schema with the annotations
+     * @param subsetTag name of the annotation element that holds a subset ID
+     * @throws IllegalArgumentException if the XSD lacks the root element or uses an unsupported construct
+     */
+    static SubsetSchema loadDocumented(Path xsd, List<String> rootPath, String namespace, String subsetTag) {
+        Element schema = Xml.parse(xsd).getDocumentElement();
+        try {
+            Map<String, Element> types = new HashMap<>();
+            collectTypes(xsd, schema, types, new HashSet<>());
+            Element rootElement = xsdChildren(schema, "element").stream()
+                    .filter(element -> element.getAttribute("name").equals(rootPath.getFirst()))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("no element " + rootPath.getFirst() + " is declared"));
+            for (String name : rootPath.subList(1, rootPath.size())) {
+                Element parent = rootElement;
+                rootElement = contentType(parent, types).stream()
+                        .flatMap(type -> particlesWithChoices(type, "type of " + parent.getAttribute("name")).stream())
+                        .filter(element -> element.getAttribute("name").equals(name))
+                        .findFirst()
+                        .orElseThrow(() -> new IllegalArgumentException("element " + parent.getAttribute("name") + " has no child " + name));
+            }
+            Element root = rootElement;
+            Element rootType = contentType(root, types)
+                    .orElseThrow(() -> new IllegalArgumentException("element " + root.getAttribute("name") + " has no element content"));
+            Map<String, Status> rootSubsets = documentedSubsets(root, subsetTag).stream()
+                    .collect(Collectors.toMap(subset -> subset, subset -> Status.STRUCTURAL));
+            List<Declaration> children = documentedDeclarations(rootType, rootSubsets, types, schemaNamespace(rootType), subsetTag, Set.of());
+            return new SubsetSchema(namespace, new Declaration(root.getAttribute("name"), false, ValueType.TEXT, Map.of(), children));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(xsd + ": " + e.getMessage(), e);
+        }
+    }
+
     String namespace() {
         return namespace;
+    }
+
+    String rootName() {
+        return root.name;
+    }
+
+    /**
+     * Whether the element at the path (local names below the root) and all its ancestors belong to one of the subsets
+     * and none of them is optional in all of the subsets it belongs to, so that a response restricted to the subsets
+     * must contain the element if the data set holds it.
+     */
+    boolean notOmissible(List<String> path, Set<String> subsets) {
+        Declaration current = root;
+        for (String name : path) {
+            Optional<Declaration> child = current.child(name);
+            if (child.isEmpty() || !child.get().inAnyOf(subsets) || child.get().optionalInAll(subsets)) {
+                return false;
+            }
+            current = child.get();
+        }
+        return true;
     }
 
     boolean isRoot(Element element) {

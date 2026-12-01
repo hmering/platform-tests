@@ -148,6 +148,12 @@ class FormatContractTest {
                 Map.entry("identifiers", format.deriveIdentifiers(dataset)));
     }
 
+    /** The values of a data response carrying the data set; formats whose responses carry the UIL and the subsets need all of them. */
+    private static Map<String, String> responseValues(String dataset, Set<String> subsets) {
+        return Map.of("requestId", "req-1", "dataset", dataset, "gateId", Fixtures.GATE, "platformId", Fixtures.PLATFORM,
+                "datasetId", Fixtures.DATASET_ID, "subsetIds", String.join(" ", subsets));
+    }
+
     private static ParsedMessage parse(Format format, String xml) {
         return format.parse(Fixtures.toPlatform(xml, Instant.now()));
     }
@@ -219,7 +225,13 @@ class FormatContractTest {
 
         ParsedMessage message = parse(format, format.render("data-request-unknown-subset", values));
 
-        assertThat(format.validateSchema(message.record().payload())).isEmpty();
+        if (format.unknownSubsetIsSchemaValid()) {
+            assertThat(format.validateSchema(message.record().payload())).isEmpty();
+        } else {
+            // the schema enumerates the subset IDs, so the unknown one is the only thing it rejects
+            assertThat(format.validateSchema(message.record().payload())).isNotEmpty();
+            assertThat(format.validateSchema(format.render("data-request", values))).isEmpty();
+        }
         assertThat(format.validateRules(message.record().payload())).isEmpty();
         assertThat(message.subsetIds()).containsAll(List.of(values.get("subsetIds").split(" ")));
         assertThat(format.subsets()).containsAll(List.of(values.get("subsetIds").split(" ")));
@@ -265,10 +277,9 @@ class FormatContractTest {
         Format format = format(dir);
         String dataset = Fixtures.read(file);
         String filtered = format.filterBySubsets(dataset, subsets);
-        String response = format.render("data-response-success", Map.of("requestId", "req-1", "dataset", filtered));
+        String response = format.render("data-response-success", responseValues(filtered, subsets));
 
-        assertThat(format.validateSchema(format.render("data-response-success", Map.of("requestId", "req-1",
-                "dataset", dataset)))).isEmpty();
+        assertThat(format.validateSchema(format.render("data-response-success", responseValues(dataset, subsets)))).isEmpty();
         assertThat(format.validateSchema(response)).isEmpty();
         assertThat(format.validateRules(response)).isEmpty();
         assertThat(format.compositionViolations(filtered, subsets)).isEmpty();
@@ -284,8 +295,7 @@ class FormatContractTest {
                 + "<statementCode>[^<]*</statementCode>\\s*</confirmedDocumentAuthentication>", ""), subsets);
 
         assertThat(filtered).doesNotContain("<statementCode>");
-        assertThat(format.validateSchema(format.render("data-response-success", Map.of("requestId", "req-1",
-                "dataset", filtered)))).isEmpty();
+        assertThat(format.validateSchema(format.render("data-response-success", responseValues(filtered, subsets)))).isEmpty();
         assertThat(format.compositionViolations(filtered, subsets)).isEmpty();
         assertThat(format.roundTrip(dataset, filtered, subsets).differences()).isEmpty();
     }
@@ -308,7 +318,7 @@ class FormatContractTest {
         Format format = format(dir);
         String dataset = Fixtures.read(file);
         String upload = format.render("identifier-upload", Map.of("requestId", "u-1", "datasetId", Fixtures.DATASET_ID,
-                "identifiers", format.deriveIdentifiers(dataset)));
+                "gateId", Fixtures.GATE, "platformId", Fixtures.PLATFORM, "identifiers", format.deriveIdentifiers(dataset)));
         IdentifierSet fromDataset = format.identifiers(dataset);
 
         assertThat(format.validateSchema(upload)).isEmpty();
@@ -316,7 +326,9 @@ class FormatContractTest {
         assertThat(format.identifiers(parse(format, upload).identifiers().orElseThrow())).isEqualTo(fromDataset);
         assertThat(fromDataset.values()).containsOnlyKeys(Arrays.asList(IdentifierType.values()));
         assertThat(fromDataset.get(IdentifierType.MODE_OF_TRANSPORT)).isNotEmpty();
-        assertThat(fromDataset.get(IdentifierType.DANGEROUS_GOODS)).isNotEmpty();
+        if (format.dangerousGoodsAlwaysStated()) {
+            assertThat(fromDataset.get(IdentifierType.DANGEROUS_GOODS)).isNotEmpty();
+        }
         assertThat(format.identifiers(format.filterBySubsets(dataset, subsets)).values())
                 .containsOnlyKeys(Arrays.asList(IdentifierType.values()));
     }

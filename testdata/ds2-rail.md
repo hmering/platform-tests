@@ -61,3 +61,16 @@ A rail wagon pulled by a locomotive carries the goods from the freight station M
 | Dangerous goods - packing group (eFTI236) | `II` |
 | Dangerous goods - technical name (eFTI235) | `PAINT` |
 | Dangerous goods - UN number (eFTI232) | `1263` |
+
+### Additional values in message format `fti-beta-v1.0`
+
+Fork: this format requires a few attributes that `ri-v0.5` does not carry, and leaves out the dangerous goods
+indicator (eFTI1451). Enter the values below as well if your platform uses this format; see
+[`docs/fti-beta-v1.0.md`](../docs/fti-beta-v1.0.md#test-data).
+
+| Data element | Value |
+|---|---|
+| Transport means ID - scheme agency (`schemeAgencyID`) | `ZZZ` |
+| Transport equipment (wagon) ID - scheme agency | `12` |
+| Hazard class code - code list agency (`listAgencyID`), DS2-DG only | `6` |
+| Language of the texts (`languageID`), DS2-DG only | `en` |

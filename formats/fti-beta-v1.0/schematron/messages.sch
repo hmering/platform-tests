@@ -11,7 +11,6 @@
 
   <sch:ns prefix="r004" uri="urn:eu:move:eFTI:data:standard:FTI004UploadIdentifierRequest:1"/>
   <sch:ns prefix="r010" uri="urn:eu:move:eFTI:data:standard:FTI010GetCmdsResponse:1"/>
-  <sch:ns prefix="r030" uri="urn:eu:move:eFTI:data:standard:FTI030LodgeFollowUpCommResponse:1"/>
   <sch:ns prefix="ram" uri="urn:eu:move:eFTI:data:standard:ReusableAggregateBusinessInformationEntity:34"/>
   <sch:ns prefix="udt" uri="urn:eu:move:eFTI:data:standard:UnqualifiedDataType:34"/>
   <sch:ns prefix="xs" uri="http://www.w3.org/2001/XMLSchema"/>
@@ -77,15 +76,10 @@
     </sch:rule>
     <sch:rule context="/r010:FTI010GetCmdsResponse">
       <sch:assert role="T-DAT-02" test="normalize-space(string-join(r010:ExchangedDocument/ram:IncludedNote/ram:Content)) != ''">
-        A data response with status '<sch:value-of select="r010:ExchangedDocument/ram:StatusCode"/>' does not carry an error text (eFTI8).
+        A data response with status '<sch:value-of select="r010:ExchangedDocument/ram:StatusCode"/>' does not carry an error description (eFTI8).
       </sch:assert>
       <sch:assert role="T-DAT-02" test="empty(r010:SpecifiedSupplyChainConsignment)">
         A data response with status '<sch:value-of select="r010:ExchangedDocument/ram:StatusCode"/>' carries a data set.
-      </sch:assert>
-    </sch:rule>
-    <sch:rule context="/r030:FTI030LodgeFollowUpCommResponse[not(r030:ExchangedDocument/ram:StatusCode = $successStatus)]">
-      <sch:assert role="T-DAT-02" test="normalize-space(string-join(r030:ExchangedDocument/ram:IncludedNote/ram:Content)) != ''">
-        A follow-up acknowledgement with status '<sch:value-of select="r030:ExchangedDocument/ram:StatusCode"/>' does not carry an error text (eFTI8).
       </sch:assert>
     </sch:rule>
   </sch:pattern>

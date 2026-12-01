@@ -57,3 +57,14 @@ A pushed dry cargo barge without engine carries the goods from the port of Duisb
 | Dangerous goods - proper shipping name (eFTI251) | `PAINT` |
 | Dangerous goods - technical name (eFTI235) | `PAINT` |
 | Dangerous goods - UN number (eFTI232) | `1263` |
+
+### Additional values in message format `fti-beta-v1.0`
+
+Fork: this format requires a few attributes that `ri-v0.5` does not carry, and leaves out the dangerous goods
+indicator (eFTI1451). Enter the values below as well if your platform uses this format; see
+[`docs/fti-beta-v1.0.md`](../docs/fti-beta-v1.0.md#test-data).
+
+| Data element | Value |
+|---|---|
+| Transport means ID - scheme agency (`schemeAgencyID`) | `ZZZ` |
+| Language of the texts (`languageID`), DS3-DG only | `en` |

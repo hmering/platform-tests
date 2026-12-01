@@ -9,6 +9,8 @@ import net.sf.saxon.s9api.XPathExecutable;
 import net.sf.saxon.s9api.XPathSelector;
 import net.sf.saxon.s9api.XdmItem;
 import net.sf.saxon.s9api.XdmNode;
+import net.sf.saxon.s9api.XsltExecutable;
+import net.sf.saxon.s9api.Xslt30Transformer;
 import net.sf.saxon.s9api.streams.Predicates;
 import net.sf.saxon.s9api.streams.Steps;
 import org.w3c.dom.Attr;
@@ -22,12 +24,18 @@ import org.xml.sax.SAXParseException;
 import javax.xml.XMLConstants;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
+import javax.xml.transform.stream.StreamSource;
 import javax.xml.validation.Validator;
+import java.io.StringReader;
+import java.io.StringWriter;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -39,6 +47,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
@@ -57,6 +66,8 @@ public final class Format {
     private static final Pattern TEMPLATE_NAME = Pattern.compile("[a-z0-9-]+");
     private static final Pattern PLACEHOLDER = Pattern.compile(
             "\\{\\{#(\\w+)}}(.*?)\\{\\{/\\1}}|\\{\\{\\{(\\w+)}}}|\\{\\{(\\w+)}}", Pattern.DOTALL);
+    /** Format code 207 of UN/EDIFACT 2379: CCYYMMDDHHMMSS followed by the UTC offset as +HHMM. */
+    private static final DateTimeFormatter ISSUE_DATE_TIME = DateTimeFormatter.ofPattern("yyyyMMddHHmmssxx");
     private static final Pattern XML_DECLARATION = Pattern.compile("^\\s*<\\?xml[^>]*\\?>");
     private static final List<String> FIELDS = List.of("requestId", "referencedRequestId", "gateId", "platformId",
             "datasetId", "status", "description", "message", "subsetIds", "dataset", "identifiers");
@@ -78,10 +89,20 @@ public final class Format {
     private final String notFoundStatus;
     private final List<Function<ParsedMessage, Optional<String>>> followUpAckEchoes;
     private final int maxFollowUpTextLength;
+    /** The schema of all messages, null if the format has one schema per message kind. */
     private final Schema schema;
+    private final Map<MessageKind, Schema> schemaByKind;
     private final Schematron schematron;
     private final SubsetSchema datasetSchema;
+    /** Structure of the identifier consignment, null if the format derives it with a stylesheet. */
     private final SubsetSchema identifierSchema;
+    /** Stylesheet deriving the identifier set from a data set, null if it is derived from the identifier XSD. */
+    private final XsltExecutable identifierDerivation;
+    /** Per identifier type the data set elements (paths of local names below the root) its values are read from. */
+    private final Map<IdentifierType, List<List<String>>> identifierElements;
+    private final String requesterCountry;
+    private final boolean unknownSubsetSchemaValid;
+    private final boolean dangerousGoodsAlwaysStated;
     private final Set<String> roundTripIgnored;
     private final Map<String, String> limitations;
 
@@ -109,6 +130,14 @@ public final class Format {
             return factory.newSchema(xsd.toFile());
         } catch (SAXException e) {
             throw new IllegalArgumentException("Cannot load XSD " + xsd + ": " + e.getMessage(), e);
+        }
+    }
+
+    private XsltExecutable stylesheet(Path xsl) {
+        try {
+            return processor.newXsltCompiler().compile(new StreamSource(xsl.toFile()));
+        } catch (SaxonApiException e) {
+            throw new IllegalArgumentException("Cannot load stylesheet " + xsl + ": " + e.getMessage(), e);
         }
     }
 
@@ -207,16 +236,46 @@ public final class Format {
         notFoundStatus = property.apply("status.notFound");
         followUpAckEchoes = echoableFields(property.apply("followUpAck.echoes"));
         maxFollowUpTextLength = positiveInt("followUp.maxTextLength", property.apply("followUp.maxTextLength"));
-        schema = loadSchema(dir.resolve(property.apply("validation.xsd")));
+        schemaByKind = new EnumMap<>(MessageKind.class);
+        Arrays.stream(MessageKind.values())
+                .filter(kind -> properties.containsKey("validation.xsd." + kind))
+                .forEach(kind -> schemaByKind.put(kind, loadSchema(dir.resolve(property.apply("validation.xsd." + kind)))));
+        schema = schemaByKind.isEmpty() ? loadSchema(dir.resolve(property.apply("validation.xsd"))) : null;
+        requesterCountry = properties.getProperty("request.requesterCountry", "").strip();
+        unknownSubsetSchemaValid = Boolean.parseBoolean(properties.getProperty("fault.unknownSubset.schemaValid", "true").strip());
+        dangerousGoodsAlwaysStated = Boolean.parseBoolean(properties.getProperty("identifier.DANGEROUS_GOODS.alwaysStated", "true").strip());
         Set<String> testCaseIds = TestCatalogue.load().sections().stream()
                 .flatMap(section -> section.testCases().stream())
                 .map(TestCatalogue.TestCase::id)
                 .collect(Collectors.toUnmodifiableSet());
         schematron = Schematron.compile(processor, dir.resolve(property.apply("validation.schematron")), successStatus,
                 testCaseIds);
-        SubsetSchema.Annotations annotations = annotations(property);
-        datasetSchema = SubsetSchema.load(dir.resolve(property.apply("dataset.xsd")), property.apply("dataset.element"), annotations);
-        identifierSchema = SubsetSchema.load(dir.resolve(property.apply("identifiers.xsd")), property.apply("identifiers.element"), annotations);
+        if ("documentation".equals(properties.getProperty("annotation.style", "").strip())) {
+            // Subset IDs in xsd:documentation, no status; the identifier set has a structure of its own
+            String datasetNamespace = Xml.parse(dir.resolve(property.apply("dataset.xsd"))).getDocumentElement()
+                    .getAttribute("targetNamespace");
+            datasetSchema = SubsetSchema.loadDocumented(dir.resolve(property.apply("dataset.subsets.xsd")),
+                    List.of(property.apply("dataset.subsets.element").split("/")), datasetNamespace,
+                    property.apply("annotation.subsetId"));
+            if (!datasetSchema.rootName().equals(property.apply("dataset.element"))) {
+                throw new IllegalArgumentException(dir + "/format.properties: dataset.subsets.element must end with dataset.element");
+            }
+            identifierSchema = null;
+            identifierDerivation = stylesheet(dir.resolve(property.apply("identifiers.derivation")));
+        } else {
+            SubsetSchema.Annotations annotations = annotations(property);
+            datasetSchema = SubsetSchema.load(dir.resolve(property.apply("dataset.xsd")), property.apply("dataset.element"), annotations);
+            identifierSchema = SubsetSchema.load(dir.resolve(property.apply("identifiers.xsd")), property.apply("identifiers.element"), annotations);
+            identifierDerivation = null;
+        }
+        identifierElements = new EnumMap<>(IdentifierType.class);
+        Arrays.stream(IdentifierType.values())
+                .filter(type -> properties.containsKey("identifier." + type + ".elements"))
+                .forEach(type -> identifierElements.put(type, Arrays.stream(property.apply("identifier." + type + ".elements").split(","))
+                        .map(String::strip)
+                        .filter(path -> !path.isEmpty())
+                        .map(path -> List.of(path.split("/")))
+                        .toList()));
         roundTripIgnored = Arrays.stream(properties.getProperty("roundtrip.ignore", "").split(","))
                 .map(String::strip)
                 .filter(path -> !path.isEmpty())
@@ -387,15 +446,60 @@ public final class Format {
         } catch (IOException e) {
             throw new IllegalArgumentException("Unknown template " + templateName + " in format " + version, e);
         }
-        Function<String, String> value = name -> Optional.ofNullable(values.get(name)).orElseThrow(
+        Function<String, String> value = name -> Optional.ofNullable(values.get(name)).or(() -> generated(name)).orElseThrow(
                 () -> new IllegalArgumentException("Template " + templateName + " needs a value for " + name));
         return PLACEHOLDER.matcher(template).replaceAll(match -> Matcher.quoteReplacement(substitute(match, value)));
+    }
+
+    /**
+     * Values of placeholders that a template of the format may use without the caller providing them: a new message
+     * instance ID ({@code messageId}, UUID version 4), the current time as payload time stamp ({@code issueDateTime},
+     * format 207: CCYYMMDDHHMMSS+ZZZZ) and the country of the requesting authority ({@code requesterCountry}) if the
+     * format declares one.
+     */
+    private Optional<String> generated(String placeholder) {
+        return switch (placeholder) {
+            case "messageId" -> Optional.of(UUID.randomUUID().toString());
+            case "issueDateTime" -> Optional.of(ISSUE_DATE_TIME.format(OffsetDateTime.now(ZoneOffset.UTC)));
+            case "requesterCountry" -> Optional.of(requesterCountry).filter(country -> !country.isEmpty());
+            default -> Optional.empty();
+        };
+    }
+
+    /** Whether the fault template with an unknown subset is valid against the schema (it is not if the schema enumerates the subset IDs). */
+    public boolean unknownSubsetIsSchemaValid() {
+        return unknownSubsetSchemaValid;
+    }
+
+    /**
+     * Whether every consignment states if it holds dangerous goods, so that the identifier
+     * {@link IdentifierType#DANGEROUS_GOODS} always has a value. Otherwise only a consignment with dangerous goods has one.
+     */
+    public boolean dangerousGoodsAlwaysStated() {
+        return dangerousGoodsAlwaysStated;
+    }
+
+    /** The schema the message is validated against: that of its kind if the format has one schema per kind. */
+    private Optional<Schema> schemaOf(String xml) {
+        if (schema != null) {
+            return Optional.of(schema);
+        }
+        return Optional.ofNullable(schemaByKind.get(kindOf(build(xml))));
     }
 
     /** XSD validation errors (with line and column), empty if the message is valid. */
     public List<String> validateSchema(String xml) {
         List<String> errors = new ArrayList<>();
-        Validator validator = schema.newValidator();
+        Optional<Schema> applicable;
+        try {
+            applicable = schemaOf(xml);
+        } catch (IllegalArgumentException e) {
+            return List.of(Objects.requireNonNullElse(e.getMessage(), e.toString()));
+        }
+        if (applicable.isEmpty()) {
+            return List.of("The root element is not that of a message of format " + version + ", so there is no schema to validate it against.");
+        }
+        Validator validator = applicable.get().newValidator();
         validator.setErrorHandler(new ErrorHandler() {
             @Override
             public void warning(SAXParseException e) {
@@ -457,6 +561,18 @@ public final class Format {
      */
     public String deriveIdentifiers(String datasetXml) {
         Element root = datasetRoot(datasetXml);
+        if (identifierDerivation != null) {
+            try {
+                Xslt30Transformer transformer = identifierDerivation.load30();
+                StringWriter result = new StringWriter();
+                Serializer serializer = processor.newSerializer(result);
+                serializer.setOutputProperty(Serializer.Property.OMIT_XML_DECLARATION, "yes");
+                transformer.transform(new StreamSource(new StringReader(Xml.serialize(root))), serializer);
+                return result.toString();
+            } catch (SaxonApiException e) {
+                throw new IllegalArgumentException("Cannot derive the identifiers of the data set: " + e.getMessage(), e);
+            }
+        }
         identifierSchema.dropUndeclared(root);
         moveToNamespace(root, root.getNamespaceURI(), identifierSchema.namespace());
         root.setAttributeNS(XMLConstants.XMLNS_ATTRIBUTE_NS_URI, "xmlns", identifierSchema.namespace());
@@ -484,6 +600,18 @@ public final class Format {
      * @throws IllegalArgumentException if the XML is not well-formed or a value cannot be read
      */
     IdentifierSet identifiersNotOmissible(String identifierConsignmentXml, Set<String> subsetIds) {
+        if (identifierSchema == null) {
+            // The identifier set is no part of the data set structure: a value must be returned if one of the data
+            // set elements it is read from belongs to the subsets (identifier.<TYPE>.elements; if not stated, always).
+            IdentifierSet registered = identifiers(identifierConsignmentXml);
+            Map<IdentifierType, List<String>> notOmissible = new EnumMap<>(IdentifierType.class);
+            for (IdentifierType type : IdentifierType.values()) {
+                List<List<String>> elements = identifierElements.get(type);
+                boolean returned = elements == null || elements.stream().anyMatch(path -> datasetSchema.notOmissible(path, subsetIds));
+                notOmissible.put(type, returned ? registered.get(type) : List.of());
+            }
+            return new IdentifierSet(notOmissible);
+        }
         Element root = Xml.parse(identifierConsignmentXml).getDocumentElement();
         datasetSchema.retainNotOmissible(root, subsetIds);
         return identifiers(Xml.serialize(root));

@@ -34,7 +34,7 @@ import java.util.stream.Stream;
 final class Scenario {
 
     static final String FOREIGN_GATE_ID = "TEST-FOREIGN-GATE";
-    static final String FOREIGN_PLATFORM_ID = "TEST-FOREIGN-PLATFORM";
+    static final String FOREIGN_PLATFORM_ID = "TEST-FOREIGN-PF";
     private static final int OPERATOR_STEPS = 4;
     private static final String OPERATOR_GUIDE = "testdata/README.md";
 

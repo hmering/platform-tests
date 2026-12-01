@@ -74,10 +74,10 @@ the TestBed does, and what this fork adds to the test suite.
 
 | Field | `ri-v0.5` | `fti-beta-v1.0` |
 |---|---|---|
-| Request ID | `@requestId` | `ExchangedDocument/RequestedSpecifiedQuery/ID` (eFTI1794, end-to-end transaction ID) |
+| Request ID | `@requestId` | `ExchangedDocument/RequestedSpecifiedQuery/ID` (eFTI1794, end-to-end transaction ID); of a follow-up: `ExchangedDocument/ID` (eFTI1) |
 | Message instance ID | not carried | `ExchangedDocument/ID` (eFTI1) |
 | Time stamp | not carried | `ExchangedDocument/IssueDateTime` (eFTI4), format 207 only |
-| Referenced request of a follow-up | `@uilQueryRequestId` | `ExchangedDocument/ReferencedID` (eFTI1906) |
+| Referenced request of a follow-up | `@uilQueryRequestId` | `ExchangedDocument/RequestedSpecifiedQuery/ID` of the follow-up (eFTI1794) |
 | Gate, platform and data set ID | `uil/*` in requests, `@datasetId` in uploads | `EFTIIDInformation/UniqueIDSetUniqueIDSet/*` in every message |
 | Status | `@status`, `200` is success | `ExchangedDocument/StatusCode` (eFTI1755): `C` completed, `E` error, `P` pending, `T` terminated, `U` unauthorized |
 | Error description | `description` | `ExchangedDocument/IncludedNote/Content` (eFTI8), with `ContentCode` (eFTI2014) |
@@ -95,9 +95,13 @@ both are built by the same developers and platforms test against them. Each deci
 
 1. **Error responses carry status `E` and an HTTP status code as content code.** `400` for a request rejected as
    invalid, `404` for an unknown data set. The schema does not restrict the content code.
-2. **A follow-up has a transaction ID of its own, and FTI030 echoes it.** The ID of the data request it refers to
-   travels as referenced ID (eFTI1906). The test case description (T-RUN-05) reads eFTI1794 of FTI030 as the ID
-   of the referenced data request instead; both are accepted (`followUpAck.echoes`).
+2. **A follow-up carries the transaction ID of the data request it refers to, and FTI030 echoes it.** This is the
+   rule of the technical guidance the test suite checks in T-RUN-05 (the acknowledgement echoes the request ID of
+   the data request, not the follow-up's own). In this format the transaction ID is eFTI1794, so the follow-up
+   carries it in `RequestedSpecifiedQuery/ID`, and its own ID is its message instance ID (eFTI1). The referenced
+   message instance ID (eFTI1906), which is optional, is not sent. The Estonian gate does it differently: it gives a
+   follow-up a transaction ID of its own and lists the referenced IDs in eFTI1906. A platform that simply echoes
+   eFTI1794 works with both; see [open questions](#open-questions).
 3. **The request ID of a message is its end-to-end transaction ID (eFTI1794)**, not its message instance ID
    (eFTI1). A response carries a new message instance ID and the transaction ID of the request.
 4. **A data set holds dangerous goods if it describes any** (`ApplicableTransportDangerousGoods` anywhere in it).
@@ -208,8 +212,9 @@ These need an answer from the TestBed developers or DG MOVE before results in th
    `ZZZ` and `501`.
 2. Does the TestBed answer an error with status `E` and an HTTP status code as content code, as the Estonian
    gate does?
-3. Does the TestBed expect FTI030 to echo the transaction ID of the follow-up or that of the referenced data
-   request?
+3. Which transaction ID (eFTI1794) does the TestBed put into a follow-up: that of the data request it refers
+   to, as this format does, or a new one with the referenced IDs in eFTI1906, as the Estonian gate does? A
+   platform that rejects follow-ups with an unknown transaction ID behaves differently in the two cases.
 4. Does the TestBed accept a complete FTI004 from a platform over eDelivery, or only `ParameterIDSetCriteria`
    over the REST API? The templates of this format send the complete message.
 5. Which dangerous goods indication code (CL-058) fits each dangerous goods data set? The pseudo-platform

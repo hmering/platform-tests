@@ -18,7 +18,7 @@ public class PseudoPlatformApplication {
 
     @Bean
     PlatformBehaviour platformBehaviour(PlatformProperties properties) {
-        return PlatformBehaviour.load(Path.of(properties.formatDir()));
+        return PlatformBehaviour.load(Path.of(properties.formatDir()), properties.gatePartyId(), properties.ownPartyId());
     }
 
     @Bean

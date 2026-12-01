@@ -40,6 +40,9 @@ public final class PlatformBehaviour {
     private final Processor processor;
     private final XsltExecutable consigneeSignature;
 
+    private String ownGateId;
+    private String ownPlatformId;
+
     private PlatformBehaviour(Path formatDir) {
         format = Format.load(formatDir);
         processor = new Processor(false);
@@ -61,6 +64,18 @@ public final class PlatformBehaviour {
      */
     public static PlatformBehaviour load(Path formatDir) {
         return new PlatformBehaviour(formatDir);
+    }
+
+    /**
+     * @param gateId     identifier of the gate this platform is connected to
+     * @param platformId identifier of this platform; with both, responses of formats that carry the UIL state the
+     *                   platform's own identifiers instead of repeating those of the request
+     */
+    public static PlatformBehaviour load(Path formatDir, String gateId, String platformId) {
+        PlatformBehaviour behaviour = new PlatformBehaviour(formatDir);
+        behaviour.ownGateId = gateId;
+        behaviour.ownPlatformId = platformId;
+        return behaviour;
     }
 
     public String formatVersion() {
@@ -211,14 +226,17 @@ public final class PlatformBehaviour {
      */
     private Map<String, String> uilAndSubsets(ParsedMessage request) {
         List<String> known = request.subsetIds().stream().filter(format.subsets()::contains).toList();
-        return Map.of("gateId", request.gateId().orElse(""), "platformId", request.platformId().orElse(""),
+        return Map.of("gateId", Optional.ofNullable(ownGateId).or(request::gateId).orElse(""),
+                "platformId", Optional.ofNullable(ownPlatformId).or(request::platformId).orElse(""),
                 "datasetId", request.datasetId().orElse(""),
                 "subsetIds", known.isEmpty() ? format.subsets().stream().sorted().findFirst().orElse("") : String.join(" ", known));
     }
 
     private String error(String templatePrefix, ParsedMessage request, String requestId, String status, String description) {
         Map<String, String> values = new HashMap<>(uilAndSubsets(request));
-        values.putAll(Map.of("requestId", requestId, "status", status, "description", description));
+        // an error description is limited to 512 characters in some formats
+        values.putAll(Map.of("requestId", requestId, "status", status,
+                "description", description.length() > 500 ? description.substring(0, 497) + "..." : description));
         String response = format.render(templatePrefix + "-error", values);
         if (requestId.isEmpty() && !format.validateSchema(response).isEmpty()) {
             // Nothing to echo, but the format requires a request ID in every response: the platform assigns one.

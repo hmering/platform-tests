@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Fault injection: neither the end-to-end transaction ID (eFTI1794) nor the referenced ID (eFTI1906) is present, so the acknowledgement has nothing to echo -->
+<!-- Fault injection: neither the message instance ID (eFTI1) nor the end-to-end transaction ID (eFTI1794) is present, so the acknowledgement has nothing to echo -->
 <rsm:FTI025LodgeFollowUpCommRequest xmlns:rsm="urn:eu:move:eFTI:data:standard:FTI025LodgeFollowUpCommRequest:1"
     xmlns="urn:eu:move:eFTI:data:standard:ReusableAggregateBusinessInformationEntity:34"
     xmlns:udt="urn:eu:move:eFTI:data:standard:UnqualifiedDataType:34">
@@ -12,7 +12,6 @@
     </MessageStandardSpecifiedDocumentContextParameter>
   </rsm:ExchangedDocumentContext>
   <rsm:ExchangedDocument>
-    <ID schemeID="RFC 9562-4">{{messageId}}</ID>
     <TypeCode>025</TypeCode>
     <IssueDateTime>
       <udt:DateTimeString format="207">{{issueDateTime}}</udt:DateTimeString>

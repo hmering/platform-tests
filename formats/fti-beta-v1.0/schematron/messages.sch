@@ -11,6 +11,7 @@
 
   <sch:ns prefix="r004" uri="urn:eu:move:eFTI:data:standard:FTI004UploadIdentifierRequest:1"/>
   <sch:ns prefix="r010" uri="urn:eu:move:eFTI:data:standard:FTI010GetCmdsResponse:1"/>
+  <sch:ns prefix="r030" uri="urn:eu:move:eFTI:data:standard:FTI030LodgeFollowUpCommResponse:1"/>
   <sch:ns prefix="ram" uri="urn:eu:move:eFTI:data:standard:ReusableAggregateBusinessInformationEntity:34"/>
   <sch:ns prefix="udt" uri="urn:eu:move:eFTI:data:standard:UnqualifiedDataType:34"/>
   <sch:ns prefix="xs" uri="http://www.w3.org/2001/XMLSchema"/>
@@ -27,7 +28,8 @@
         The data set ID '<sch:value-of select="."/>' is not a UUID version 4 (RFC 9562).
       </sch:assert>
     </sch:rule>
-    <sch:rule context="/*/*:ExchangedDocument/ram:ID">
+    <sch:rule context="/r004:FTI004UploadIdentifierRequest/r004:ExchangedDocument/ram:ID | /r010:FTI010GetCmdsResponse/r010:ExchangedDocument/ram:ID
+                       | /r030:FTI030LodgeFollowUpCommResponse/r030:ExchangedDocument/ram:ID">
       <sch:assert role="T-DAT-01" test="matches(., $uuidV4)">
         The message instance ID '<sch:value-of select="."/>' (eFTI1) is not a UUID version 4 (RFC 9562).
       </sch:assert>

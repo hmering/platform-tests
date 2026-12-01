@@ -11,14 +11,13 @@
     </MessageStandardSpecifiedDocumentContextParameter>
   </rsm:ExchangedDocumentContext>
   <rsm:ExchangedDocument>
-    <ID schemeID="RFC 9562-4">{{messageId}}</ID>
+    <ID schemeID="RFC 9562-4">{{requestId}}</ID>
     <TypeCode>025</TypeCode>
     <IssueDateTime>
       <udt:DateTimeString format="207">{{issueDateTime}}</udt:DateTimeString>
     </IssueDateTime>
-    <ReferencedID schemeVersionID="RFC 9562-4">{{referencedRequestId}}</ReferencedID>
     <RequestedSpecifiedQuery>
-      <ID schemeID="RFC 9562-4">{{requestId}}</ID>
+      <ID schemeID="RFC 9562-4">{{referencedRequestId}}</ID>
     </RequestedSpecifiedQuery>
     <RequesterTradeParty>
       <PostalTradeAddress>

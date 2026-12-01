@@ -9,30 +9,60 @@ The final eFTI XML schema is not published yet. This format is a bridge until th
 against what the TestBed accepts today, and it will be replaced by a sibling folder once the final schema exists.
 
 - [Status](#status)
+- [Running the suite with this format](#running-the-suite-with-this-format)
 - [Why a second format](#why-a-second-format)
 - [What is in the format folder](#what-is-in-the-format-folder)
 - [How the messages map](#how-the-messages-map)
 - [Decisions taken for this format](#decisions-taken-for-this-format)
 - [Test data](#test-data)
 - [Known gaps of the schema](#known-gaps-of-the-schema)
-- [Changes the code needs](#changes-the-code-needs)
+- [What changed in the code](#what-changed-in-the-code)
 - [Checking the format files](#checking-the-format-files)
 - [Open questions](#open-questions)
 
 ## Status
 
+The test runner runs this format end to end. In the CI of this fork, the full scenario (all 8 data sets, lifecycle,
+negative cases and per-message checks) passes against the pseudo-platform over real AS4, for both formats.
+
 | Part | State |
 |---|---|
-| Schemas (`xsd/`) | Done. Copied unchanged from the TestBed repository. |
-| Message templates (`templates/`, 14 files) | Done. Checked against the schemas, see [below](#checking-the-format-files). |
-| Test data (`testdata/`, 8 data sets) | Done. Schema-valid, same values as `ri-v0.5` apart from the [documented differences](#test-data). |
-| Format descriptor (`format.properties`) | Done. Message fields and identifier expressions are evaluated on the templates and test data by the check script. |
-| Business rules (`schematron/messages.sch`) | Written, **not run yet** (needs an XSLT 3.0 processor). |
-| Pseudo-platform helpers (`platform/`) | `identifiers.xsl` done and checked. `consignee-signature.xsl` written, **not run yet** (XSLT 3.0). |
-| Java code (`core`, `runner`, `pseudo-platform`) | **Not changed yet.** The test runner cannot run this format until the changes listed [below](#changes-the-code-needs) are made. |
+| Schemas (`xsd/`) | Copied unchanged from the TestBed repository. |
+| Message templates, test data, format descriptor, rules, pseudo-platform helpers | Done. Covered by `FormatContractTest`, which checks every format folder. |
+| Java code (`core`, `runner`, `pseudo-platform`) | Supports both formats; `ri-v0.5` behaves as before. |
+| Unit tests (`./mvnw verify`) | Pass. |
+| End-to-end run against the pseudo-platform | Passes for `ri-v0.5` and `fti-beta-v1.0` (CI job `end-to-end`, one run per format). |
+| Run against a real platform or the TestBed | **Not done yet.** The [open questions](#open-questions) decide whether a real platform passes. |
 
-Until the Java code supports the format, `./mvnw verify` fails on this branch: `FormatContractTest` loads every
-folder under `formats/`, and the current code cannot load this one.
+A pass against the pseudo-platform shows that the suite and the format are consistent with each other. It does not
+show that the format matches what the TestBed sends and accepts in every detail; that needs a run with a platform
+that is connected to the TestBed.
+
+## Running the suite with this format
+
+The built-in pseudo-platform and the runner take the format from the environment variable `TST_FORMAT`
+(default `ri-v0.5`):
+
+```sh
+cd deploy
+TST_FORMAT=fti-beta-v1.0 sh tst.sh start     # the pseudo-platform is created with the format
+TST_FORMAT=fti-beta-v1.0 sh tst.sh run       # the runner uses the same format
+TST_FORMAT=fti-beta-v1.0 python3 run-all.py  # or: all data sets without an operator
+```
+
+Set the variable for both commands. To switch the format of a running setup, stop it first (`sh tst.sh stop`).
+
+For your own platform, set the format in its runner configuration `deploy/platforms/<partyId>/tst.yml`
+(created by `sh tst.sh onboard`, see [GETTING_STARTED.md](../GETTING_STARTED.md)) and leave `TST_FORMAT` unset:
+
+```yaml
+formatDir: /app/formats/fti-beta-v1.0
+```
+
+Your platform then exchanges FTI004, FTI009, FTI010, FTI025, FTI029 and FTI030 with the runner over eDelivery.
+Example messages are in `formats/fti-beta-v1.0/templates/`, the test data sets for a direct import in
+`formats/fti-beta-v1.0/testdata/`. Two things differ from the TestBed: the runner speaks eDelivery only (the
+TestBed also offers a REST API), and it sends the complete FTI004 to FTI030 messages.
 
 ## Why a second format
 
@@ -157,28 +187,34 @@ case concerned (`limitation.*` in `format.properties`).
 - **Code lists are not settled.** The meaning of some codes (for example scheme agencies `501` to `503`) is not
   part of the schema files.
 
-## Changes the code needs
+## What changed in the code
 
 The README of the original repository expects a new format to need only a sibling folder. FTI beta v1.0 differs
-in structure, so the code needs the changes below. They are written so that `ri-v0.5` keeps working unchanged:
-every new key of `format.properties` is optional and falls back to today's behaviour.
+in structure, so the code changed as listed below. `ri-v0.5` behaves as before: every new key of
+`format.properties` is optional and falls back to the previous behaviour.
 
-| # | Module | Change | New keys |
-|---|---|---|---|
-| 1 | `core` (`Format`) | Validate a message against the schema of its kind. The message schemas of this format cannot be loaded into one schema set: each brings its own cut-down definition of the shared namespaces. | `validation.xsd.<KIND>` |
-| 2 | `core` (`Format`), `runner`, `pseudo-platform` | Fill the placeholders every template of this format needs: `messageId`, `issueDateTime`, `requesterCountry`, and the UIL and subset IDs also in responses. | `request.requesterCountry` |
-| 3 | `core` (`Format`, `ParsedMessage`) | Read the message instance ID and the time stamp, so that T-ALL-03 can check the uniqueness of eFTI1 and T-DAT-02 the IDs and time stamp, which `ri-v0.5` cannot. Read the error code separately from the status. | `field.messageId`, `field.issueDateTime`, `field.errorCode`, `status.error` |
-| 4 | `core` (`SubsetSchema`) | Read a data set schema whose types are in an imported namespace, with subset annotations in `xsd:documentation` and without status; support `xsd:choice` in the data types (date and time, indicator). Take the annotations from the subset map and apply them to the data set of FTI010. | `annotation.style`, `annotation.subsetId`, `dataset.subsets.xsd`, `dataset.subsets.element`, `identifier.<TYPE>.elements` |
-| 5 | `pseudo-platform` (`PlatformBehaviour`) | Derive the identifier set with the stylesheet of the format instead of from the structure of the identifier schema. | `identifiers.derivation` |
-| 6 | `core` (`FormatContractTest`), `testdata/` | Accept the documented differences between the operator's values and the XML test data of a format. | none |
-| 7 | `runner`, `deploy/` | Choose the format per platform (`formatDir` in `tst.yml` exists already) and document it in `GETTING_STARTED.md`. | none |
+| Module | Change | Keys of `format.properties` |
+|---|---|---|
+| `core` (`Format`) | A message is validated against the schema of its kind. The message schemas of this format cannot be loaded into one schema set: each brings its own cut-down definition of the shared namespaces. | `validation.xsd.<KIND>` |
+| `core` (`Format`) | Templates may use a message instance ID, a payload time stamp and a requester country without the caller providing them. | placeholders `messageId`, `issueDateTime`, `requesterCountry`; `request.requesterCountry` |
+| `core` (`SubsetSchema`) | A second loader reads subset annotations from `xsd:documentation` (subset IDs without status), with types in imported namespaces and `xsd:choice`. The annotations come from the subset map of the full data model and are applied to the data set of FTI010. | `annotation.style`, `annotation.subsetId`, `dataset.subsets.xsd`, `dataset.subsets.element` |
+| `core` (`Format`) | The identifier set is derived by a stylesheet, and which identifiers a response restricted to subsets must return follows from the data set elements they are read from. | `identifiers.derivation`, `identifier.<TYPE>.elements` |
+| `core` (`Format`, `FormatContractTest`) | A format may declare that the unknown-subset fault is schema-invalid and that only consignments with dangerous goods state so. | `fault.unknownSubset.schemaValid`, `identifier.DANGEROUS_GOODS.alwaysStated` |
+| `pseudo-platform` | Responses carry the UIL with the platform's own identifiers and the known subsets of the request; uploads carry the UIL; a response gets a request ID of its own if there is none to echo and the format requires one. | none |
+| `runner` | The upload status repeats the UIL. The foreign platform identifier of T-NEG-04 and T-NEG-08 was shortened to 17 characters (`TEST-FOREIGN-PF`), the maximum this format allows, so that the probe stays schema-valid. | none |
+| `runner`, `deploy/`, CI | `TST_FORMAT` selects the format of the pseudo-platform and the runner; the CI runs the end-to-end job once per format. | none |
 
-Items 1, 2 and 5 are small. Item 4 is the largest: `SubsetSchema` assumes one target namespace, annotations in
-`xsd:appinfo` and no `xsd:choice`.
+Not changed: the runner does not read the message instance ID (eFTI1) and the payload time stamp (eFTI4) yet, so
+T-ALL-03 still checks the uniqueness of the AS4 message IDs, as in `ri-v0.5`. The gate and platform identifiers of
+responses, which `ri-v0.5` does not carry, are checked in this format (T-DAT-02, T-NEG-04, T-NEG-08).
+
+Compared with `ri-v0.5`, a few elements belong to other subsets in the subset map of this format. For example the
+mode of transport is not part of EU01, so a response restricted to EU01 does not return it.
 
 ## Checking the format files
 
-The format files can be checked without the Java code:
+`FormatContractTest` checks every format folder with the Java code. The files of this format can also be checked
+without it:
 
 ```sh
 pip install lxml elementpath
@@ -196,8 +232,7 @@ The script checks that
 5. every test data set holds exactly the values of its counterpart in `formats/ri-v0.5`, apart from the documented
    differences.
 
-It does not run the Schematron rules or `consignee-signature.xsl`, and it does not check that every element of a
-test data set belongs to the subsets the data set declares in `testdata/datasets.yml`.
+It does not run the Schematron rules or `consignee-signature.xsl`; the Java tests and the end-to-end run do.
 
 To regenerate a test data set from its `ri-v0.5` counterpart:
 

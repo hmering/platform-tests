@@ -13,9 +13,10 @@ that cannot be tested from the outside (see [what this repository contains](#wha
 > removed or changed in behaviour; compare the two with
 > [`EFTI4EU:main...fti-beta-v1.0`](https://github.com/EFTI4EU/platform-tests/compare/main...hmering:platform-tests:fti-beta-v1.0).
 >
-> **State of the fork:** the format files (schemas, templates, test data, format descriptor) are complete and
-> checked against the schemas. The Java code does not support the format yet, so the test runner still runs
-> `ri-v0.5` only. Details, decisions and open questions: [`docs/fti-beta-v1.0.md`](docs/fti-beta-v1.0.md).
+> **State of the fork:** the test runner runs both formats. Unit tests and the end-to-end run against the
+> pseudo-platform pass for both (`TST_FORMAT=fti-beta-v1.0 sh tst.sh start`, then `... sh tst.sh run`). A run against a
+> real platform connected to the TestBed is still outstanding. How to use the format, the decisions taken and the
+> open questions: [`docs/fti-beta-v1.0.md`](docs/fti-beta-v1.0.md).
 
 - **Platform developers** can run the test suite locally on their own machine, where the test runner plays the gate,
   to test their platform implementation before applying for a connection to a national eFTI gate.
@@ -216,8 +217,8 @@ XPaths).
     document type code of `999` is accepted. Allowed date format codes per element are not checked either, except
     that format 203 is rejected on the carrier acceptance and actual delivery dates. Test runs catch deviating
     values through the round trip (T-DAT-06) where it compares them; production monitoring does not.
-- *Fork:* the format files for FTI beta v1.0 are in `formats/fti-beta-v1.0`; the code changes they need are listed in
-  [`docs/fti-beta-v1.0.md`](docs/fti-beta-v1.0.md#changes-the-code-needs). The statement below is that of the original repository.
+- *Fork:* FTI beta v1.0 is implemented as a second format in `formats/fti-beta-v1.0`, see
+  [`docs/fti-beta-v1.0.md`](docs/fti-beta-v1.0.md). The statement below is that of the original repository.
 - **The new official eFTI XML schemas (FTI004..FTI030) are not implemented yet** as they are still a beta version with open issues, e.g. the identifier upload
   (FTI004) holds one separate list per field instead of one entry per transport equipment: for two trailers uploaded
   as IDs `[A, B]` and registration countries `[DE, PL]`, which country belongs to which trailer is not recorded, so a

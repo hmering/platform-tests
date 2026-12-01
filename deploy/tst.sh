@@ -26,6 +26,8 @@ Usage: sh tst.sh <command> [arguments]
              gate's port to other machines, including its admin console with the test logins, so only use it on
              a trusted network. Other host ports: TST_GATE_PORT (default 18080) and TST_PLATFORM_PORT
              (default 18090), set for every command.
+             TST_FORMAT=fti-beta-v1.0 (fork; default ri-v0.5) sets the message format of the pseudo-platform
+             and, for 'run', of the runner; set it for both commands.
   stop       Stop everything; messages, onboarded platforms and reports are kept
   reset      Delete all messages and Domibus state, then start again; onboarded platforms and reports are kept
   status     Show the containers and the onboarded platforms

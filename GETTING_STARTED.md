@@ -9,6 +9,12 @@ This guide takes you from zero to a test report in about 15 minutes. You will:
 Background on how the suite works: [README.md](README.md). Unfamiliar terms: see the [glossary](#glossary) at
 the end.
 
+> [!NOTE]
+> *Fork:* this guide uses the message format of the reference implementation (`ri-v0.5`). To run it with
+> **FTI beta v1.0**, the format the eFTI4ALL TestBed recommends, put `TST_FORMAT=fti-beta-v1.0` in front of the
+> `sh tst.sh start` and `sh tst.sh run` commands, and for your own platform set `formatDir` in its `tst.yml`. See
+> [docs/fti-beta-v1.0.md](docs/fti-beta-v1.0.md#running-the-suite-with-this-format).
+
 ## What you need
 
 - **Docker** with the compose plugin (Docker Desktop, OrbStack or Docker Engine). Nothing else: no Java, no

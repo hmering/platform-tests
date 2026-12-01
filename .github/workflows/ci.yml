@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, fti-beta-v1.0]   # fork: also build the format branch
   pull_request:
 
 permissions:

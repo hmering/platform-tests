@@ -5,6 +5,18 @@ It contains an automated test suite that checks whether a platform talks correct
 machine-to-machine interface (eDelivery/AS4) and produces an HTML test report, plus a checklist of the requirements
 that cannot be tested from the outside (see [what this repository contains](#what-this-repository-contains)).
 
+> [!IMPORTANT]
+> **This is a fork of [EFTI4EU/platform-tests](https://github.com/EFTI4EU/platform-tests).** It adds the message format
+> **FTI beta v1.0** (`formats/fti-beta-v1.0`) next to the format of the reference implementation (`formats/ri-v0.5`),
+> so that platforms that follow the recommendation of the [eFTI4ALL TestBed](https://github.com/digilogistika/efti-testbed)
+> can use the same test suite while the final eFTI XML schema is not published yet. Nothing of the original is
+> removed or changed in behaviour; compare the two with
+> [`EFTI4EU:main...fti-beta-v1.0`](https://github.com/EFTI4EU/platform-tests/compare/main...hmering:platform-tests:fti-beta-v1.0).
+>
+> **State of the fork:** the format files (schemas, templates, test data, format descriptor) are complete and
+> checked against the schemas. The Java code does not support the format yet, so the test runner still runs
+> `ri-v0.5` only. Details, decisions and open questions: [`docs/fti-beta-v1.0.md`](docs/fti-beta-v1.0.md).
+
 - **Platform developers** can run the test suite locally on their own machine, where the test runner plays the gate,
   to test their platform implementation before applying for a connection to a national eFTI gate.
 - **Gate operators** may reuse the test runner (especially for the negative test cases) when testing a platform before connecting it to their gate, as well as the message format and exchange rule checks for continuous monitoring of production traffic.
@@ -90,6 +102,8 @@ Which test cases and checklist items address which requirements of the draft del
 |---|---|
 | `core/` | Java library with the conformance checks, the format loader and the report (model, JSON, HTML). No Spring, no Domibus. This is what a gate can embed for monitoring. |
 | `formats/ri-v0.5/` | Everything specific to one message format, in language-neutral files (see below). |
+| `formats/fti-beta-v1.0/` | *Fork:* the same for the message format FTI beta v1.0, see [`docs/fti-beta-v1.0.md`](docs/fti-beta-v1.0.md). |
+| `tools/fti-beta/` | *Fork:* Python scripts that check the files of `formats/fti-beta-v1.0` and generate its test data from those of `ri-v0.5`. |
 | `domibus-client/` | Small client for the Domibus WS plugin (web service interface for submitting and fetching messages) in pull mode (submit, fetch pending, mark downloaded, AS4 receipt status); at-least-once, no message is lost if a client crashes during a test run. |
 | `runner/` | The test runner CLI: scenario, fault injection, operator prompts, result evaluation. |
 | `pseudo-platform/` | A minimal platform with a web UI, to try the runner without a real platform and to demonstrate failures (fault toggles). |
@@ -202,6 +216,8 @@ XPaths).
     document type code of `999` is accepted. Allowed date format codes per element are not checked either, except
     that format 203 is rejected on the carrier acceptance and actual delivery dates. Test runs catch deviating
     values through the round trip (T-DAT-06) where it compares them; production monitoring does not.
+- *Fork:* the format files for FTI beta v1.0 are in `formats/fti-beta-v1.0`; the code changes they need are listed in
+  [`docs/fti-beta-v1.0.md`](docs/fti-beta-v1.0.md#changes-the-code-needs). The statement below is that of the original repository.
 - **The new official eFTI XML schemas (FTI004..FTI030) are not implemented yet** as they are still a beta version with open issues, e.g. the identifier upload
   (FTI004) holds one separate list per field instead of one entry per transport equipment: for two trailers uploaded
   as IDs `[A, B]` and registration countries `[DE, PL]`, which country belongs to which trailer is not recorded, so a

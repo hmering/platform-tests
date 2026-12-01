@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rsm:FTI025LodgeFollowUpCommRequest xmlns:rsm="urn:eu:move:eFTI:data:standard:FTI025LodgeFollowUpCommRequest:1"
+    xmlns="urn:eu:move:eFTI:data:standard:ReusableAggregateBusinessInformationEntity:34"
+    xmlns:udt="urn:eu:move:eFTI:data:standard:UnqualifiedDataType:34">
+  <rsm:ExchangedDocumentContext>
+    <MessageStandardSpecifiedDocumentContextParameter>
+      <ID>eFTI</ID>
+      <SpecifiedDocumentVersion>
+        <ID>1.0</ID>
+      </SpecifiedDocumentVersion>
+    </MessageStandardSpecifiedDocumentContextParameter>
+  </rsm:ExchangedDocumentContext>
+  <rsm:ExchangedDocument>
+    <ID schemeID="RFC 9562-4">{{messageId}}</ID>
+    <TypeCode>025</TypeCode>
+    <IssueDateTime>
+      <udt:DateTimeString format="207">{{issueDateTime}}</udt:DateTimeString>
+    </IssueDateTime>
+    <ReferencedID schemeVersionID="RFC 9562-4">{{referencedRequestId}}</ReferencedID>
+    <RequestedSpecifiedQuery>
+      <ID schemeID="RFC 9562-4">{{requestId}}</ID>
+    </RequestedSpecifiedQuery>
+    <RequesterTradeParty>
+      <PostalTradeAddress>
+        <CountryID>{{requesterCountry}}</CountryID>
+      </PostalTradeAddress>
+    </RequesterTradeParty>
+  </rsm:ExchangedDocument>
+  <rsm:MessageInformation>
+    <FollowUp languageID="en">{{message}}</FollowUp>
+  </rsm:MessageInformation>
+  <rsm:EFTIIDInformation>
+    <UniqueIDSetUniqueIDSet>
+      <GateID>{{gateId}}</GateID>
+      <PlatformID>{{platformId}}</PlatformID>
+      <DatasetID schemeID="RFC 9562-4">{{datasetId}}</DatasetID>
+    </UniqueIDSetUniqueIDSet>
+  </rsm:EFTIIDInformation>
+</rsm:FTI025LodgeFollowUpCommRequest>

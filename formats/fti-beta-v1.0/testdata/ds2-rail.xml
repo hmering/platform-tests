@@ -1,0 +1,67 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+  DS2: synthetic international rail consignment in one rail wagon (freight station München to freight station Wien).
+  Subset EU01. Mode of transport: rail (2). No dangerous goods. All data are fictitious.
+  Format fti-beta-v1.0: the data set as the element SpecifiedSupplyChainConsignment of a data response (FTI010).
+  Generated from formats/ri-v0.5/testdata/ds2-rail.xml by tools/fti-beta/convert_testdata.py; the
+  differences to that file are listed in docs/fti-beta-v1.0.md.
+-->
+<rsm:SpecifiedSupplyChainConsignment xmlns:rsm="urn:eu:move:eFTI:data:standard:FTI010GetCmdsResponse:1" xmlns="urn:eu:move:eFTI:data:standard:ReusableAggregateBusinessInformationEntity:34" xmlns:udt="urn:eu:move:eFTI:data:standard:UnqualifiedDataType:34">
+  <CarrierAcceptanceDateTime>
+    <udt:DateTimeString format="205">202609150800+0200</udt:DateTimeString>
+  </CarrierAcceptanceDateTime>
+  <GrossWeightMeasure unitCode="KGM">24000</GrossWeightMeasure>
+  <ConsignorTradeParty>
+    <Name>TST Synthetic Consignor &amp; Böhm GmbH</Name>
+    <PostalTradeAddress>
+      <PostcodeCode>80687</PostcodeCode>
+      <PostOfficeBox>PF 2001</PostOfficeBox>
+      <StreetName>TST Synthetic Gueterbahnhof-Strasse</StreetName>
+      <CityName>München</CityName>
+      <CountryID>DE</CountryID>
+      <CountrySubDivisionName>Bayern</CountrySubDivisionName>
+      <BuildingNumber>3</BuildingNumber>
+      <DepartmentName>TST Synthetic Rail Dispatch Dept. 1</DepartmentName>
+      <AdditionalStreetName>Gleis 4</AdditionalStreetName>
+    </PostalTradeAddress>
+  </ConsignorTradeParty>
+  <CarrierAcceptanceLogisticsLocation>
+    <PostalTradeAddress>
+      <PostcodeCode>80687</PostcodeCode>
+      <StreetName>TST Synthetic Gueterbahnhof-Strasse</StreetName>
+      <CityName>München</CityName>
+      <CountryID>DE</CountryID>
+      <CountrySubDivisionName>Bayern</CountrySubDivisionName>
+      <BuildingNumber>3</BuildingNumber>
+      <AdditionalStreetName>Gleis 4</AdditionalStreetName>
+    </PostalTradeAddress>
+  </CarrierAcceptanceLogisticsLocation>
+  <ConsigneeReceiptLogisticsLocation>
+    <PostalTradeAddress>
+      <PostcodeCode>1100</PostcodeCode>
+      <StreetName>Frachtenbahnhofstrasse</StreetName>
+      <CityName>Wien</CityName>
+      <CountryID>AT</CountryID>
+      <CountrySubDivisionName>Wien</CountrySubDivisionName>
+      <BuildingNumber>15</BuildingNumber>
+      <AdditionalStreetName>Gleis 2</AdditionalStreetName>
+    </PostalTradeAddress>
+  </ConsigneeReceiptLogisticsLocation>
+  <UtilizedLogisticsTransportEquipment>
+    <ID schemeAgencyID="12">318047110025</ID>
+    <CategoryCode>RR</CategoryCode>
+    <SequenceNumeric>1</SequenceNumeric>
+    <RegistrationTradeCountry>
+      <ID>DE</ID>
+    </RegistrationTradeCountry>
+  </UtilizedLogisticsTransportEquipment>
+  <MainCarriageLogisticsTransportMovement>
+    <ModeCode>2</ModeCode>
+    <UsedLogisticsTransportMeans>
+      <ID schemeAgencyID="ZZZ">918061870132</ID>
+      <RegistrationTradeCountry>
+        <ID>DE</ID>
+      </RegistrationTradeCountry>
+    </UsedLogisticsTransportMeans>
+  </MainCarriageLogisticsTransportMovement>
+</rsm:SpecifiedSupplyChainConsignment>

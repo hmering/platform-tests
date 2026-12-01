@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fault injection: schema-invalid (an element the schema does not know), all references present -->
+<rsm:FTI009GetCmdsRequest xmlns:rsm="urn:eu:move:eFTI:data:standard:FTI009GetCmdsRequest:1"
+    xmlns="urn:eu:move:eFTI:data:standard:ReusableAggregateBusinessInformationEntity:34"
+    xmlns:udt="urn:eu:move:eFTI:data:standard:UnqualifiedDataType:34">
+  <rsm:ExchangedDocumentContext>
+    <MessageStandardSpecifiedDocumentContextParameter>
+      <ID>eFTI</ID>
+      <SpecifiedDocumentVersion>
+        <ID>1.0</ID>
+      </SpecifiedDocumentVersion>
+    </MessageStandardSpecifiedDocumentContextParameter>
+  </rsm:ExchangedDocumentContext>
+  <rsm:ExchangedDocument>
+    <ID schemeID="RFC 9562-4">{{messageId}}</ID>
+    <TypeCode>009</TypeCode>
+    <IssueDateTime>
+      <udt:DateTimeString format="207">{{issueDateTime}}</udt:DateTimeString>
+    </IssueDateTime>
+    <RequestedSpecifiedQuery>
+      <ID schemeID="RFC 9562-4">{{requestId}}</ID>
+    </RequestedSpecifiedQuery>
+    <RequesterTradeParty>
+      <PostalTradeAddress>
+        <CountryID>{{requesterCountry}}</CountryID>
+      </PostalTradeAddress>
+    </RequesterTradeParty>
+  </rsm:ExchangedDocument>
+  <rsm:MessageInformation>
+    {{#subsetIds}}<SubsetID>{{.}}</SubsetID>{{/subsetIds}}
+  </rsm:MessageInformation>
+  <rsm:EFTIIDInformation>
+    <UniqueIDSetUniqueIDSet>
+      <GateID>{{gateId}}</GateID>
+      <PlatformID>{{platformId}}</PlatformID>
+      <DatasetID schemeID="RFC 9562-4">{{datasetId}}</DatasetID>
+    </UniqueIDSetUniqueIDSet>
+  </rsm:EFTIIDInformation>
+  <rsm:NotInTheSchema>fault injection</rsm:NotInTheSchema>
+</rsm:FTI009GetCmdsRequest>

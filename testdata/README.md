@@ -21,6 +21,10 @@ You need: the platform's normal user interface (or API) and the terminal where t
 | DS3-DG | Inland waterways, dangerous goods | [ds3-inland-waterways.md](ds3-inland-waterways.md) | Profile P05 for inland waterways |
 | DS4 | Air | [ds4-air.md](ds4-air.md) | Profile P04 |
 
+*Fork:* the values below apply to both message formats. In `fti-beta-v1.0` a few values differ or are added (for
+example the dangerous goods indicator is not carried and IDs need a scheme agency code); the list is in
+[`docs/fti-beta-v1.0.md`](../docs/fti-beta-v1.0.md#test-data).
+
 A dangerous goods variant can run in addition to its base data set or on its own. If your platform can import XML, you can
 import `formats/<version>/testdata/<name>.xml` (e.g. `formats/ri-v0.5/testdata/ds1-road-dg.xml`) instead of typing
 the values.

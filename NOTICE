@@ -14,6 +14,11 @@ formats/ri-v0.5/xsd/codes/
   The UNECE_* and ISO_* code lists are published by UN/CEFACT and were taken from the eFTI4EU reference
   implementation. Each file carries its own copyright notice and terms of use, which must be kept.
 
+formats/fti-beta-v1.0/xsd/
+  Unchanged copies of the eFTI message schemas FTI beta v1.0 (FTI004, FTI009, FTI010, FTI025, FTI029, FTI030 and the
+  subset map of the full data model), published by DG MOVE and taken from the repository of the eFTI4ALL TestBed
+  (https://github.com/digilogistika/efti-testbed, folder xsd/). That repository states no license for them.
+
 deploy/db/ddl/
   The *.ddl files are unchanged copies of the database scripts of Domibus 5.2.1, the eDelivery Access Point of the
   European Commission, licensed under the European Union Public Licence (EUPL) version 1.2. They are not covered by

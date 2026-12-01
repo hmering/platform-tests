@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Pseudo platform: consignee signature (goods delivered) on a data set of this format. Sets the actual delivery
-  date/time (eFTI188, DeliveryTransportEvent/ActualOccurrenceDateTime, format 205 = CCYYMMDDHHMMZHHMM) to
-  $signatureTime and leaves everything else unchanged.
+  date (eFTI188, DeliveryTransportEvent/ActualOccurrenceDateTime) to the day of $signatureTime and leaves everything
+  else unchanged. The schema of FTI010 allows only format 102 = CCYYMMDD there, so the time of day is not recorded.
 -->
 <xsl:stylesheet version="3.0"
                 xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
@@ -19,9 +19,7 @@
 
   <xsl:variable name="actualDeliveryDate" as="element()">
     <ActualOccurrenceDateTime>
-      <udt:DateTimeString format="205">
-        <xsl:value-of select="format-dateTime($signatureTime, '[Y0001][M01][D01][H01][m01][Z0000]')"/>
-      </udt:DateTimeString>
+      <udt:DateTimeString format="102"><xsl:value-of select="format-dateTime($signatureTime, '[Y0001][M01][D01]')"/></udt:DateTimeString>
     </ActualOccurrenceDateTime>
   </xsl:variable>
 

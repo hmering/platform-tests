@@ -151,6 +151,9 @@ case concerned (`limitation.*` in `format.properties`).
   cannot be told apart from T-NEG-02.
 - **The message type code is not tied to the message.** The schema of FTI010 accepts any type code; a Schematron
   rule checks it.
+- **The actual delivery date is a date without time.** The schema of FTI010 allows only format 102 (CCYYMMDD) for
+  eFTI188, while the carrier acceptance date may carry a time (format 205). The pseudo-platform therefore records the
+  day of the consignee signature only.
 - **Code lists are not settled.** The meaning of some codes (for example scheme agencies `501` to `503`) is not
   part of the schema files.
 

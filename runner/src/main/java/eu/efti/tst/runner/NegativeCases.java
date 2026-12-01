@@ -78,7 +78,8 @@ final class NegativeCases {
      * error response template, since the Java code does not name XML elements.
      */
     private static Optional<String> requestIdName(Format format) {
-        String response = format.render("data-response-error", Map.of("requestId", MARKER, "status", "", "description", ""));
+        String response = format.render("data-response-error", Map.of("requestId", MARKER, "status", "", "description", "",
+                "gateId", "", "platformId", "", "datasetId", "", "subsetIds", ""));
         Matcher matcher = Pattern.compile("([\\w.:-]+)\\s*=\\s*[\"']" + MARKER + "|<([\\w.:-]+)[^>]*>\\s*" + MARKER).matcher(response);
         return matcher.find()
                 ? Stream.of(matcher.group(1), matcher.group(2)).filter(Objects::nonNull)

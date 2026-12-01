@@ -17,6 +17,7 @@ import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -76,9 +77,11 @@ public final class PlatformBehaviour {
      */
     public List<String> validateDataset(String datasetXml) {
         // The format validates messages only, so the data set is validated as the content of a data response.
-        String requestId = UUID.randomUUID().toString();
-        String marked = format.render("data-response-success", Map.of("requestId", requestId, "dataset", DATASET_MARKER));
-        String rendered = format.render("data-response-success", Map.of("requestId", requestId, "dataset", datasetXml));
+        // The other values only have to be valid: formats whose responses carry the UIL and the subsets need them.
+        Map<String, String> values = Map.of("requestId", UUID.randomUUID().toString(), "gateId", "gate", "platformId", "platform",
+                "datasetId", UUID.randomUUID().toString(), "subsetIds", format.subsets().stream().sorted().findFirst().orElse(""));
+        String marked = format.render("data-response-success", with(values, "dataset", DATASET_MARKER));
+        String rendered = format.render("data-response-success", with(values, "dataset", datasetXml));
         // Rendering drops the data set's XML declaration with any whitespace before it, so these lines are added back.
         long droppedLines = newlines(datasetXml) - (newlines(rendered) - newlines(marked));
         long lineOffset = newlines(marked.substring(0, marked.indexOf(DATASET_MARKER))) - droppedLines;
@@ -98,10 +101,21 @@ public final class PlatformBehaviour {
         }
     }
 
-    /** The identifier upload (create or full replacement of the registry record) for the data set. */
-    public String identifierUpload(String requestId, DataSet dataSet) {
+    private static Map<String, String> with(Map<String, String> values, String name, String value) {
+        Map<String, String> extended = new HashMap<>(values);
+        extended.put(name, value);
+        return extended;
+    }
+
+    /**
+     * The identifier upload (create or full replacement of the registry record) for the data set.
+     *
+     * @param gateId     identifier of the gate the data set is registered at, for formats whose uploads carry the UIL
+     * @param platformId identifier of this platform, likewise
+     */
+    public String identifierUpload(String requestId, DataSet dataSet, String gateId, String platformId) {
         return format.render("identifier-upload", Map.of("requestId", requestId, "datasetId", dataSet.id(),
-                "identifiers", format.deriveIdentifiers(dataSet.xml())));
+                "gateId", gateId, "platformId", platformId, "identifiers", format.deriveIdentifiers(dataSet.xml())));
     }
 
     public boolean isRoadTransport(String datasetXml) {
@@ -163,34 +177,55 @@ public final class PlatformBehaviour {
         }
         Optional<String> echoedRequestId = format.correlationKey(message);
         if (echoedRequestId.isEmpty()) {
-            return Optional.of(error(templatePrefix, "", format.invalidRequestStatus(), "Missing request ID"));
+            return Optional.of(error(templatePrefix, message, "", format.invalidRequestStatus(), "Missing request ID"));
         }
         String requestId = echoedRequestId.get();
         String datasetId = message.datasetId().get();
         List<String> schemaErrors = format.validateSchema(message.record().payload());
         if (!schemaErrors.isEmpty()) {
-            return Optional.of(error(templatePrefix, requestId, format.invalidRequestStatus(),
+            return Optional.of(error(templatePrefix, message, requestId, format.invalidRequestStatus(),
                     "Invalid message: " + schemaErrors.getFirst()));
         }
         DataSet dataSet = dataSets.get(datasetId);
         if (dataSet == null || !dataSet.availableOnline()) {
             // Data sets not available online are not visible to authorities, so they are reported like unknown data sets
-            return Optional.of(error(templatePrefix, requestId, format.notFoundStatus(), "Unknown data set " + datasetId));
+            return Optional.of(error(templatePrefix, message, requestId, format.notFoundStatus(), "Unknown data set " + datasetId));
         }
         if (!format.subsets().containsAll(message.subsetIds())) {
-            return Optional.of(error(templatePrefix, requestId, format.invalidRequestStatus(),
+            return Optional.of(error(templatePrefix, message, requestId, format.invalidRequestStatus(),
                     "Unknown data subset among " + message.subsetIds()));
         }
         Optional<String> unknownRequest = message.referencedRequestId().filter(id -> !isLodged(id, message.datasetId(), messages));
         if (unknownRequest.isPresent()) {
-            return Optional.of(error(templatePrefix, requestId, format.notFoundStatus(),
+            return Optional.of(error(templatePrefix, message, requestId, format.notFoundStatus(),
                     "No data request " + unknownRequest.get() + " for data set " + datasetId));
         }
-        return Optional.of(format.render(templatePrefix + "-success", successValues.apply(requestId, dataSet)));
+        Map<String, String> values = new HashMap<>(uilAndSubsets(message));
+        values.putAll(successValues.apply(requestId, dataSet));
+        return Optional.of(format.render(templatePrefix + "-success", values));
     }
 
-    private String error(String templatePrefix, String requestId, String status, String description) {
-        return format.render(templatePrefix + "-error",
-                Map.of("requestId", requestId, "status", status, "description", description));
+    /**
+     * The UIL of the request and the subsets it asks for, which the responses of some formats repeat. Subsets the
+     * format does not know are left out; if none is left, one the format knows is stated, as such a format requires one.
+     */
+    private Map<String, String> uilAndSubsets(ParsedMessage request) {
+        List<String> known = request.subsetIds().stream().filter(format.subsets()::contains).toList();
+        return Map.of("gateId", request.gateId().orElse(""), "platformId", request.platformId().orElse(""),
+                "datasetId", request.datasetId().orElse(""),
+                "subsetIds", known.isEmpty() ? format.subsets().stream().sorted().findFirst().orElse("") : String.join(" ", known));
+    }
+
+    private String error(String templatePrefix, ParsedMessage request, String requestId, String status, String description) {
+        Map<String, String> values = new HashMap<>(uilAndSubsets(request));
+        values.putAll(Map.of("requestId", requestId, "status", status, "description", description));
+        String response = format.render(templatePrefix + "-error", values);
+        if (requestId.isEmpty() && !format.validateSchema(response).isEmpty()) {
+            // Nothing to echo, but the format requires a request ID in every response: the platform assigns one.
+            // The gate pairs the response with the request by its AS4 RefToMessageId.
+            values.put("requestId", UUID.randomUUID().toString());
+            response = format.render(templatePrefix + "-error", values);
+        }
+        return response;
     }
 }

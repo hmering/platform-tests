@@ -18,6 +18,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -136,8 +137,12 @@ public final class Main {
         List<DatasetPlan> plans;
         try {
             config = RunnerConfig.load(Path.of(args[1]));
-            Format format = Format.load(config.formatDir());
-            catalogue = DatasetCatalogue.ofFormat(config.formatDir());
+            // TST_FORMAT_DIR overrides the format of the configuration, so that the built-in pseudo-platform can be
+            // run with another format without a second configuration file (TST_FORMAT of deploy/tst.sh)
+            Path formatDir = Optional.ofNullable(System.getenv("TST_FORMAT_DIR")).filter(dir -> !dir.isBlank())
+                    .map(Path::of).orElse(config.formatDir());
+            Format format = Format.load(formatDir);
+            catalogue = DatasetCatalogue.ofFormat(formatDir);
             List<String> keys = args.length == 4 ? List.of(args[3].split(",")) : config.datasets();
             plans = catalogue.select(keys).stream().map(dataset -> DatasetPlan.load(dataset, format)).toList();
             Operator operator = new ConsoleOperator(in, out);

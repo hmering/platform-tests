@@ -37,7 +37,9 @@ def read_catalogue() -> dict[str, dict[str, str]]:
 def test_data_dir() -> Path:
     """The test data folder of the format the pseudo-platform's runner configuration uses."""
     config = (DEPLOY_DIR / "platforms" / "pseudoplatform" / "tst.yml").read_text(encoding="utf-8")
-    return REPO_DIR / "formats" / re.search(r"^formatDir: .*/(\S+)$", config, re.M).group(1) / "testdata"
+    # TST_FORMAT overrides the format of the configuration, as for the pseudo-platform and the runner
+    version = os.environ.get("TST_FORMAT") or re.search(r"^formatDir: .*/(\S+)$", config, re.M).group(1)
+    return REPO_DIR / "formats" / version / "testdata"
 
 
 def page() -> str:

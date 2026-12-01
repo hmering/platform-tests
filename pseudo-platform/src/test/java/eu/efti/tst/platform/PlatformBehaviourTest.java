@@ -126,7 +126,7 @@ class PlatformBehaviourTest {
     void identifierUploadCarriesTheIdentifiersOfTheDataSet() {
         String requestId = UUID.randomUUID().toString();
 
-        String upload = BEHAVIOUR.identifierUpload(requestId, new DataSet(DATASET_ID, DS1, DataSet.Status.ACTIVE));
+        String upload = BEHAVIOUR.identifierUpload(requestId, new DataSet(DATASET_ID, DS1, DataSet.Status.ACTIVE), "tstgate", "pseudoplatform");
 
         assertThat(FORMAT.validateSchema(upload)).isEmpty();
         assertThat(FORMAT.validateRules(upload)).isEmpty();
@@ -144,7 +144,7 @@ class PlatformBehaviourTest {
         assertThat(BEHAVIOUR.validateDataset(signed)).isEmpty();
         assertThat(FORMAT.identifiers(signed).get(IdentifierType.ACTUAL_DELIVERY_DATE))
                 .containsExactly("2026-09-16T12:35:00Z|205");
-        String upload = BEHAVIOUR.identifierUpload("r1", new DataSet(DATASET_ID, signed, DataSet.Status.INACTIVE));
+        String upload = BEHAVIOUR.identifierUpload("r1", new DataSet(DATASET_ID, signed, DataSet.Status.INACTIVE), "tstgate", "pseudoplatform");
         assertThat(FORMAT.identifiers(parse(upload, MessageRecord.Direction.FROM_PLATFORM).identifiers().orElseThrow())
                 .get(IdentifierType.ACTUAL_DELIVERY_DATE)).containsExactly("2026-09-16T12:35:00Z|205");
     }

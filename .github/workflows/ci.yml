@@ -23,6 +23,13 @@ jobs:
   # The local test setup as in GETTING_STARTED.md, with run-all.py playing the operator on the pseudo-platform
   end-to-end:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        format: [ri-v0.5, fti-beta-v1.0]
+    env:
+      # the message format the pseudo-platform and the runner use
+      TST_FORMAT: ${{ matrix.format }}
     # A step nobody confirms only fails after 15 minutes per data set
     timeout-minutes: 30
     steps:
@@ -67,7 +74,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: report
+          name: report-${{ matrix.format }}
           path: deploy/reports/pseudoplatform/
       - name: Show the container logs
         if: failure()

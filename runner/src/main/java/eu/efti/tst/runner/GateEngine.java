@@ -203,7 +203,10 @@ final class GateEngine {
         List<String> errors = StepChecks.gateValidation(format, upload.record().payload());
         send(errors.isEmpty() ? "upload-status-success" : "upload-status-error",
                 Map.of("requestId", upload.requestId().orElse(""), "status", format.invalidRequestStatus(),
-                        "description", String.join("; ", errors)),
+                        "description", String.join("; ", errors),
+                        // the UIL, which the upload status of some formats repeats
+                        "gateId", upload.gateId().orElse(context.gateId()), "platformId", upload.platformId().orElse(context.platformId()),
+                        "datasetId", upload.datasetId().orElse("")),
                 upload.record().conversationId(), upload.record().as4MessageId());
     }
 

@@ -67,6 +67,8 @@ services:
       - "127.0.0.1:${TST_PLATFORM_PORT:-18090}:18090"
     environment:
       PLATFORM_WS_PLUGIN_URL: http://domibus:8080/domibus/services/wsplugin
+      # Message format of the pseudo-platform: TST_FORMAT=fti-beta-v1.0 sh tst.sh start (default: ri-v0.5)
+      PLATFORM_FORMAT_DIR: /app/formats/${TST_FORMAT:-ri-v0.5}
     healthcheck:
       # The container runs a few seconds before the web UI answers
       test: curl -fsS -o /dev/null http://127.0.0.1:18090/
@@ -89,6 +91,9 @@ services:
     volumes:
       - ./platforms:/platforms:ro
       - ./reports:/reports
+    environment:
+      # Set by TST_FORMAT: overrides formatDir of tst.yml, so that the runner uses the format of the pseudo-platform
+      TST_FORMAT_DIR: ${TST_FORMAT:+/app/formats/}${TST_FORMAT:-}
     command: ["--config", "/platforms/pseudoplatform/tst.yml"]
     depends_on:
       domibus-setup:
